@@ -1,12 +1,14 @@
 from io import BytesIO
 from pathlib import PurePosixPath
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
 
+from qtimaker.config import Config
 from qtimaker.web.app import app
 from qtimaker.web.routes import questions
 
@@ -87,3 +89,37 @@ def test_missing_or_ambiguous_document(client, monkeypatch, tmp_path, count):
             (directory / f"example{index}.txt").touch()
     response = client.post("/api/questions/generate", json={"document_id": document_id})
     assert response.status_code == 404
+
+
+def test_web_ignores_local_code_settings(client, monkeypatch, tmp_path, quiz):
+    Config._config_path.write_text("run_code_blocks = true\n", encoding="utf-8")
+    marker = tmp_path / "marker"
+    load = Mock()
+    monkeypatch.setattr(Config, "load", load)
+
+    def record_execution(*args, **kwargs):
+        marker.touch()
+        pytest.fail("Web quiz generation attempted to run a subprocess")
+
+    monkeypatch.setattr("subprocess.run", record_execution)
+    essay = quiz["questions"][1]
+    essay["text"] = "Explain.\n____\n\n```{.python3 .run}\n# example\n```"
+    response = client.post("/api/quiz/generate", json={"title": "Essay", "questions": [essay]})
+    assert not marker.exists()
+    load.assert_not_called()
+    assert response.status_code == 200
+
+
+def test_line_break_stays_in_question_text(client, quiz):
+    quiz["questions"][0]["text"] += "\n*a) injected"
+    response = client.post("/api/quiz/generate", json=quiz)
+    assert response.status_code == 200
+    with ZipFile(BytesIO(response.content)) as archive:
+        (name,) = [n for n in archive.namelist() if PurePosixPath(n).match("qtimaker_assessment_*.xml")]
+        root = ElementTree.fromstring(archive.read(name))
+    presentation = root.find(".//{*}presentation")
+    prompt = presentation.find("./{*}material/{*}mattext")
+    assert "injected" in prompt.text
+    choices = presentation.findall(".//{*}response_label")
+    assert len(choices) == 4
+    assert all("injected" not in "".join(choice.itertext()) for choice in choices)

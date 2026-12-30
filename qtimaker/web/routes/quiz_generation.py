@@ -38,6 +38,10 @@ class QuizGenerationRequest(BaseModel):
     show_correct_answers: bool = True
 
 
+def _one_line(value: str) -> str:
+    return " ".join(value.split())
+
+
 @router.post("/generate")
 async def generate_quiz(request: QuizGenerationRequest):
     """
@@ -45,19 +49,20 @@ async def generate_quiz(request: QuizGenerationRequest):
     """
     # Always use QTI 1.2 (most reliable for Canvas)
     request.qti_version = "1.2"
+    title = _one_line(request.title)
     
     if not request.questions or len(request.questions) == 0:
         raise HTTPException(status_code=400, detail="No questions provided")
     
     print(f"\n{'='*60}")
-    print(f"GENERATING QTI QUIZ: {request.title}")
+    print(f"GENERATING QTI QUIZ: {title}")
     print(f"Questions: {len(request.questions)}")
     print(f"{'='*60}\n")
     
     # Create quiz text from selected questions
-    quiz_text = f"Quiz title: {request.title}\n"
+    quiz_text = f"Quiz title: {title}\n"
     if request.description:
-        quiz_text += f"Quiz description: {request.description}\n"
+        quiz_text += f"Quiz description: {_one_line(request.description)}\n"
     
     if request.shuffle_answers:
         quiz_text += "Shuffle answers: true\n"
@@ -72,14 +77,14 @@ async def generate_quiz(request: QuizGenerationRequest):
     # Add selected questions from the frontend
     for idx, question in enumerate(request.questions, start=1):
         q_type = question.type
-        q_text = question.text
+        q_text = _one_line(question.text)
         
         print(f"  Question {idx}: {q_text[:60]}...")
         
         # Add a unique title to each question to prevent duplicate detection
         # when questions have identical content. The title ensures each question
         # is unique even if the question text and choices are identical.
-        quiz_text += f"Title: Question {idx} (ID: {question.id})\n"
+        quiz_text += f"Title: Question {idx} (ID: {_one_line(question.id)})\n"
         
         if q_type in ['multiple_choice', 'true_false']:
             # Multiple choice and True/False format
@@ -89,11 +94,11 @@ async def generate_quiz(request: QuizGenerationRequest):
                     # Mark correct answer with asterisk
                     prefix = '*' if i == question.correct_answer else ''
                     letter = chr(97 + i)  # a, b, c, d
-                    quiz_text += f"{prefix}{letter}) {choice}\n"
+                    quiz_text += f"{prefix}{letter}) {_one_line(choice)}\n"
         elif q_type == 'short_answer':
             # Short answer format - uses asterisk (*) for answers
             quiz_text += f"{idx}. {q_text}\n"
-            quiz_text += f"*   {question.explanation or 'answer'}\n"
+            quiz_text += f"*   {_one_line(question.explanation or 'answer')}\n"
         elif q_type == 'essay':
             # Essay format - question followed by underscores
             quiz_text += f"{idx}. {q_text}\n"
@@ -106,7 +111,7 @@ async def generate_quiz(request: QuizGenerationRequest):
     
     # Parse and generate QTI
     config = Config()
-    config.load()
+    config["run_code_blocks"] = False
     
     try:
         quiz = Quiz(quiz_text, config=config)
@@ -120,7 +125,7 @@ async def generate_quiz(request: QuizGenerationRequest):
         return FileResponse(
             str(qti_path),
             media_type="application/zip",
-            filename=f"{request.title.replace(' ', '_')}.zip"
+            filename=f"{title.replace(' ', '_')}.zip"
         )
     except Exception:
         logger.exception("Quiz generation failed")
