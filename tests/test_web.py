@@ -1,11 +1,14 @@
 from io import BytesIO
 from pathlib import PurePosixPath
+from unittest.mock import AsyncMock
+from uuid import uuid4
 from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
 
 from qtimaker.web.app import app
+from qtimaker.web.routes import questions
 
 
 @pytest.fixture
@@ -60,3 +63,27 @@ def test_web_uses_qti_12(client, quiz):
     assert response.status_code == 200
     with ZipFile(BytesIO(response.content)) as archive:
         assert "non_cc_assessments/" in archive.namelist()
+
+
+@pytest.mark.parametrize("document_id", ["..", "/etc", "../qtimaker"])
+def test_invalid_document_id(client, monkeypatch, tmp_path, document_id):
+    parse = AsyncMock()
+    monkeypatch.setattr(questions, "UPLOAD_DIR", tmp_path)
+    monkeypatch.setattr(questions, "parse_with_docling_mcp", parse)
+    response = client.post("/api/questions/generate", json={"document_id": document_id})
+    parse.assert_not_called()
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Invalid document id"
+
+
+@pytest.mark.parametrize("count", [None, 0, 2])
+def test_missing_or_ambiguous_document(client, monkeypatch, tmp_path, count):
+    monkeypatch.setattr(questions, "UPLOAD_DIR", tmp_path)
+    document_id = str(uuid4())
+    directory = tmp_path / document_id
+    if count is not None:
+        directory.mkdir()
+        for index in range(count):
+            (directory / f"example{index}.txt").touch()
+    response = client.post("/api/questions/generate", json={"document_id": document_id})
+    assert response.status_code == 404
