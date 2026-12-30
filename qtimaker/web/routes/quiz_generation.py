@@ -110,6 +110,7 @@ async def generate_quiz(request: QuizGenerationRequest):
     print(f"Quiz text length: {len(quiz_text)} characters\n")
     
     # Parse and generate QTI
+    # The web app uses fixed defaults. Personal math and execution settings are CLI-only.
     config = Config()
     config["run_code_blocks"] = False
     
