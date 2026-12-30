@@ -4,6 +4,7 @@
 #
 
 import os
+from inspect import signature
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -56,6 +57,9 @@ app.include_router(quiz_generation.router)
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
     """Main dashboard page"""
+    # Older Starlette versions accepted by FastAPI use the name-first API.
+    if next(iter(signature(templates.TemplateResponse).parameters)) == "name":
+        return templates.TemplateResponse("index.html", {"request": request})
     return templates.TemplateResponse(request, "index.html")
 
 

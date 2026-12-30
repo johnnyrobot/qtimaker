@@ -123,3 +123,17 @@ def test_line_break_stays_in_question_text(client, quiz):
     choices = presentation.findall(".//{*}response_label")
     assert len(choices) == 4
     assert all("injected" not in "".join(choice.itertext()) for choice in choices)
+
+
+def test_home_page_with_legacy_templates(client, monkeypatch):
+    from fastapi.responses import HTMLResponse
+
+    from qtimaker.web.app import templates
+
+    def legacy_response(name, context):
+        assert name == "index.html"
+        assert context["request"].url.path == "/"
+        return HTMLResponse("Generate Quiz")
+
+    monkeypatch.setattr(templates, "TemplateResponse", legacy_response)
+    assert client.get("/").status_code == 200
