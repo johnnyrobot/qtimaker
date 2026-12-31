@@ -3,9 +3,11 @@
 # Docling service wrapper using MCP with fallback to basic text extraction
 #
 
-from typing import Dict, Any, List
+import logging
+from typing import Dict, Any
 from pathlib import Path
-import re
+
+logger = logging.getLogger(__name__)
 
 
 class DoclingService:
@@ -27,7 +29,7 @@ class DoclingService:
             file_path: Path to the document file
 
         Returns:
-            Dictionary with parsed content, chunks, and metadata
+            Dictionary with parsed content and metadata
         """
         return await self._parse_with_docling(file_path)
 
@@ -39,7 +41,7 @@ class DoclingService:
         try:
             from docling.document_converter import DocumentConverter
             
-            print(f"Docling: Converting {Path(file_path).name}")
+            logger.info("Docling: Converting %s", Path(file_path).name)
             
             # Initialize converter
             converter = DocumentConverter()
@@ -50,70 +52,16 @@ class DoclingService:
             # Export to markdown
             markdown_content = result.document.export_to_markdown()
             
-            print(f"Docling: Extracted {len(markdown_content)} characters")
-            
-            # Split into chunks
-            chunks = self._chunk_text(markdown_content, chunk_size=3000, overlap=200)
+            logger.info("Docling: Extracted %s characters", len(markdown_content))
             
             return {
                 "document_key": f"doc_{Path(file_path).stem}",
                 "content": markdown_content,
-                "chunks": chunks,
                 "method": "docling",
                 "file_type": Path(file_path).suffix
             }
         except ImportError:
             raise Exception("Docling not installed. Run: pip install docling")
         except Exception as e:
-            print(f"Docling error: {e}")
+            logger.info("Docling error: %s", e)
             raise Exception(f"Docling parsing failed: {str(e)}")
-
-    def _chunk_text(self, text: str, chunk_size: int = 1000, overlap: int = 200) -> List[Dict[str, Any]]:
-        """
-        Split text into overlapping chunks for better context preservation.
-        
-        Args:
-            text: Input text
-            chunk_size: Target size of each chunk in characters
-            overlap: Number of overlapping characters between chunks
-            
-        Returns:
-            List of chunk dictionaries with content and metadata
-        """
-        if not text or len(text) < chunk_size:
-            return [{"content": text, "index": 0, "length": len(text)}]
-        
-        chunks = []
-        start = 0
-        index = 0
-        
-        while start < len(text):
-            end = start + chunk_size
-            
-            # Try to break at sentence boundaries
-            if end < len(text):
-                # Look for sentence endings near the chunk boundary
-                boundary_search = text[end-100:end+100]
-                sentence_ends = [m.start() + end - 100 
-                               for m in re.finditer(r'[.!?]\s+', boundary_search)]
-                if sentence_ends:
-                    # Use the closest sentence boundary
-                    closest = min(sentence_ends, key=lambda x: abs(x - end))
-                    end = closest
-            
-            chunk_text = text[start:end].strip()
-            if chunk_text:
-                chunks.append({
-                    "content": chunk_text,
-                    "index": index,
-                    "start": start,
-                    "end": end,
-                    "length": len(chunk_text)
-                })
-                index += 1
-            
-            # Move start forward, accounting for overlap
-            start = end - overlap if end < len(text) else end
-        
-        return chunks
-

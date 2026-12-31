@@ -54,6 +54,14 @@ async def upload_document(file: UploadFile = File(...)):
             ),
         )
 
+    # The extracted text is stored beside the upload as content.md, so an upload
+    # may not use that name (compared without case: some file systems fold it).
+    if safe_name.lower() == "content.md":
+        raise HTTPException(
+            status_code=400,
+            detail="The file name content.md is reserved. Rename the file and upload it again.",
+        )
+
     # Generate unique document ID and isolate each upload in its own directory.
     doc_id = str(uuid.uuid4())
     doc_dir = UPLOAD_DIR / doc_id
@@ -96,6 +104,20 @@ async def upload_document(file: UploadFile = File(...)):
             status_code=500,
         )
 
+    try:
+        (doc_dir / "content.md").write_text(parse_result["content"], encoding="utf-8")
+    except Exception:
+        logger.exception("Failed to write content.md for %s", doc_id)
+        return JSONResponse(
+            {
+                "document_id": doc_id,
+                "filename": safe_name,
+                "status": "error",
+                "error": "Failed to write extracted content.",
+            },
+            status_code=500,
+        )
+
     return JSONResponse(
         {
             "document_id": doc_id,
@@ -106,21 +128,3 @@ async def upload_document(file: UploadFile = File(...)):
         }
     )
 
-
-@router.get("/documents/{document_id}/status")
-async def get_document_status(document_id: str):
-    """
-    Get the status of a document processing job.
-    """
-    # Reject any id that isn't a bare UUID so it can't be used to probe the
-    # filesystem outside the upload directory.
-    try:
-        uuid.UUID(document_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid document id")
-
-    doc_dir = UPLOAD_DIR / document_id
-    if not doc_dir.exists():
-        raise HTTPException(status_code=404, detail="Document not found")
-
-    return {"document_id": document_id, "status": "processing"}
