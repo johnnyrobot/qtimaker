@@ -15,6 +15,7 @@ QTI Maker is a Python 3.10+ tool that converts Markdown-based plain text into IM
 ## Setup
 Requires Python 3.10 or newer.
 ```bash
+uv sync --extra dev                    # install from uv.lock + dev extras
 python3 -m pip install setuptools
 python3 -m pip install docling          # may pull extra system deps — see README
 python3 -m pip install -e ".[dev]"      # editable install + ruff (dev extra)
