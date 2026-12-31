@@ -13,6 +13,7 @@ from google import genai
 import logging
 import re
 import json
+import uuid
 
 logger = logging.getLogger(__name__)
 
@@ -32,16 +33,21 @@ async def generate_questions_with_docling(request: QuestionGenerationRequest):
     Real-time parsing, no pre-filled content!
     """
     try:
-        # Find uploaded file
-        doc_dir = UPLOAD_DIR / request.document_id
-        if not doc_dir.exists():
+        document_id = uuid.UUID(request.document_id)
+    except ValueError as exc:
+        raise HTTPException(400, "Invalid document id") from exc
+
+    try:
+        doc_dir = UPLOAD_DIR / str(document_id)
+        if doc_dir.is_symlink() or not doc_dir.is_dir():
             raise HTTPException(status_code=404, detail="Document not found")
-        
-        files = list(doc_dir.glob("*"))
-        if not files:
-            raise HTTPException(status_code=404, detail="No file found")
-        
-        file_path = str(files[0])
+
+        files = [path for path in doc_dir.iterdir() if not path.is_symlink() and path.is_file()]
+        if len(files) != 1:
+            raise HTTPException(status_code=404, detail="Expected one document")
+
+        (document,) = files
+        file_path = str(document)
         print(f"\n{'='*60}")
         print(f"GENERATING {request.num_questions} QUESTIONS FROM REAL PDF")
         print(f"File: {Path(file_path).name}")
