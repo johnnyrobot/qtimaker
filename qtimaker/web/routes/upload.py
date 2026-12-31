@@ -96,6 +96,20 @@ async def upload_document(file: UploadFile = File(...)):
             status_code=500,
         )
 
+    try:
+        (doc_dir / "content.md").write_text(parse_result["content"], encoding="utf-8")
+    except Exception:
+        logger.exception("Failed to write content.md for %s", doc_id)
+        return JSONResponse(
+            {
+                "document_id": doc_id,
+                "filename": safe_name,
+                "status": "error",
+                "error": "Failed to write extracted content.",
+            },
+            status_code=500,
+        )
+
     return JSONResponse(
         {
             "document_id": doc_id,

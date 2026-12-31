@@ -7,7 +7,6 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 from typing import List
 from pydantic import BaseModel
-from pathlib import Path
 from ..config import UPLOAD_DIR, GEMINI_API_KEY, GEMINI_LLM_MODEL
 from google import genai
 import logging
@@ -42,21 +41,24 @@ async def generate_questions_with_docling(request: QuestionGenerationRequest):
         if doc_dir.is_symlink() or not doc_dir.is_dir():
             raise HTTPException(status_code=404, detail="Document not found")
 
-        files = [path for path in doc_dir.iterdir() if not path.is_symlink() and path.is_file()]
+        files = [
+            path for path in doc_dir.iterdir()
+            if not path.is_symlink() and path.is_file() and path.name != "content.md"
+        ]
         if len(files) != 1:
             raise HTTPException(status_code=404, detail="Expected one document")
 
         (document,) = files
-        file_path = str(document)
+        content_path = doc_dir / "content.md"
+        if content_path.is_symlink() or not content_path.is_file():
+            raise HTTPException(status_code=404, detail="Document not found")
+        content = content_path.read_text(encoding="utf-8")
+
         print(f"\n{'='*60}")
         print(f"GENERATING {request.num_questions} QUESTIONS FROM REAL PDF")
-        print(f"File: {Path(file_path).name}")
+        print(f"File: {document.name}")
         print(f"{'='*60}\n")
-        
-        # STEP 1: Parse PDF with Docling MCP
-        print("Step 1: Parsing PDF with Docling MCP...")
-        content = await parse_with_docling_mcp(file_path)
-        
+
         if not content or len(content) < 100:
             raise HTTPException(status_code=500, detail="Could not extract content from PDF")
         
@@ -129,43 +131,6 @@ async def generate_questions_with_docling(request: QuestionGenerationRequest):
     except Exception:
         logger.exception("Question generation failed")
         raise HTTPException(status_code=500, detail="Question generation failed")
-
-
-async def parse_with_docling_mcp(file_path: str) -> str:
-    """
-    Parse PDF using Docling Python library (NOT PyPDF2).
-    Returns the full markdown content extracted from the PDF.
-    """
-    print(f"  → Parsing with Docling: {Path(file_path).name}")
-    
-    try:
-        from docling.document_converter import DocumentConverter
-        
-        # Initialize Docling converter
-        converter = DocumentConverter()
-        print("  → Docling converter initialized")
-        
-        # Convert the document
-        print("  → Converting PDF to structured format...")
-        result = converter.convert(file_path)
-        
-        # Export to markdown
-        print("  → Exporting to markdown...")
-        markdown_content = result.document.export_to_markdown()
-        
-        print(f"  → ✓ Extracted {len(markdown_content)} characters from PDF")
-        
-        return markdown_content
-        
-    except ImportError as e:
-        print(f"  ❌ Docling not installed: {e}")
-        print("  → Run: pip install docling")
-        raise Exception("Docling library not installed. Run: pip install docling")
-    except Exception as e:
-        print(f"  ❌ Docling parsing error: {e}")
-        import traceback
-        traceback.print_exc()
-        raise Exception(f"Docling failed to parse PDF: {str(e)}")
 
 
 def split_text_simple(text: str, size: int = 3000) -> List[str]:

@@ -1,6 +1,6 @@
 from io import BytesIO
 from pathlib import PurePosixPath
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import Mock
 from uuid import uuid4
 from xml.etree import ElementTree
 from zipfile import ZipFile
@@ -69,11 +69,8 @@ def test_web_uses_qti_12(client, quiz):
 
 @pytest.mark.parametrize("document_id", ["..", "/etc", "../qtimaker"])
 def test_invalid_document_id(client, monkeypatch, tmp_path, document_id):
-    parse = AsyncMock()
     monkeypatch.setattr(questions, "UPLOAD_DIR", tmp_path)
-    monkeypatch.setattr(questions, "parse_with_docling_mcp", parse)
     response = client.post("/api/questions/generate", json={"document_id": document_id})
-    parse.assert_not_called()
     assert response.status_code == 400
     assert response.json()["detail"] == "Invalid document id"
 
@@ -89,6 +86,31 @@ def test_missing_or_ambiguous_document(client, monkeypatch, tmp_path, count):
             (directory / f"example{index}.txt").touch()
     response = client.post("/api/questions/generate", json={"document_id": document_id})
     assert response.status_code == 404
+
+
+def test_upload_writes_content_md(client, monkeypatch, tmp_path):
+    from qtimaker.web.routes import upload as upload_route
+    from qtimaker.web.services.docling_service import DoclingService
+
+    fixed = "Fixed extracted content. " * 20
+
+    async def fake_parse(self, file_path):
+        return {
+            "document_key": "doc_example",
+            "content": fixed,
+            "method": "docling",
+            "file_type": ".md",
+        }
+
+    monkeypatch.setattr(DoclingService, "parse_document", fake_parse)
+    monkeypatch.setattr(upload_route, "UPLOAD_DIR", tmp_path)
+    response = client.post(
+        "/api/upload/documents",
+        files={"file": ("example.md", b"# Example\n\nSome content.", "text/markdown")},
+    )
+    assert response.status_code == 200
+    document_id = response.json()["document_id"]
+    assert (tmp_path / document_id / "content.md").read_text(encoding="utf-8") == fixed
 
 
 def test_web_ignores_local_code_settings(client, monkeypatch, tmp_path, quiz):
