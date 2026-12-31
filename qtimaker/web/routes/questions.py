@@ -54,18 +54,15 @@ async def generate_questions_with_docling(request: QuestionGenerationRequest):
             raise HTTPException(status_code=404, detail="Document not found")
         content = content_path.read_text(encoding="utf-8")
 
-        print(f"\n{'='*60}")
-        print(f"GENERATING {request.num_questions} QUESTIONS FROM REAL PDF")
-        print(f"File: {document.name}")
-        print(f"{'='*60}\n")
+        logger.info("Generating %s questions from %s", request.num_questions, document.name)
 
         if not content or len(content) < 100:
             raise HTTPException(status_code=500, detail="Could not extract content from PDF")
         
-        print(f"✓ Docling extracted {len(content)} characters\n")
+        logger.info("Docling extracted %s characters", len(content))
         
         # STEP 2: Generate questions with Gemini
-        print(f"Step 2: Generating {request.num_questions} questions with Gemini AI...")
+        logger.info("Generating %s questions with Gemini AI", request.num_questions)
         
         if not GEMINI_API_KEY:
             raise HTTPException(status_code=500, detail="GEMINI_API_KEY not set in .env file")
@@ -74,7 +71,7 @@ async def generate_questions_with_docling(request: QuestionGenerationRequest):
 
         # Split into chunks
         chunks = split_text_simple(content, size=3000)
-        print(f"Split into {len(chunks)} chunks")
+        logger.info("Split into %s chunks", len(chunks))
         
         # Generate questions from chunks - ensuring we get the exact number requested
         all_questions = []
@@ -91,18 +88,18 @@ async def generate_questions_with_docling(request: QuestionGenerationRequest):
             remaining = target_with_buffer - len(all_questions)
             num_to_gen = min(questions_per_chunk + 1, remaining)  # Request 1 extra per chunk
             
-            print(f"  Chunk {i+1}/{chunks_to_use}: Requesting {num_to_gen} questions...")
+            logger.info("Chunk %s/%s: requesting %s questions", i + 1, chunks_to_use, num_to_gen)
             chunk_questions = await generate_with_gemini(client, chunk, num_to_gen)
             all_questions.extend(chunk_questions)
-            print(f"    → Got {len(chunk_questions)} questions (total so far: {len(all_questions)})")
+            logger.info("Got %s questions (total so far: %s)", len(chunk_questions), len(all_questions))
         
         # If we still don't have enough, generate more from the last chunk
         if len(all_questions) < request.num_questions and chunks:
             shortage = request.num_questions - len(all_questions)
-            print(f"  → Generating {shortage} more questions to reach target...")
+            logger.info("Generating %s more questions to reach target", shortage)
             extra_q = await generate_with_gemini(client, chunks[0], shortage)
             all_questions.extend(extra_q)
-            print(f"    → Got {len(extra_q)} more questions (total: {len(all_questions)})")
+            logger.info("Got %s more questions (total: %s)", len(extra_q), len(all_questions))
         
         # Format for frontend
         formatted = []
@@ -116,7 +113,7 @@ async def generate_questions_with_docling(request: QuestionGenerationRequest):
                 "explanation": q.get("explanation", "")
             })
         
-        print(f"\n✅ SUCCESS: Generated {len(formatted)} questions from document\n")
+        logger.info("Generated %s questions from document", len(formatted))
 
         return JSONResponse({
             "document_id": request.document_id,
@@ -210,14 +207,14 @@ Return ONLY valid JSON (no markdown, no extra text):
                 
                 # If we got fewer than requested and have retries left, try again
                 if len(questions) < num and attempt < max_retries - 1:
-                    print(f"    ⚠️ Only got {len(questions)}/{num}, retrying...")
+                    logger.info("Only got %s/%s, retrying", len(questions), num)
                     continue
                 
                 return questions
             
             return []
         except Exception as e:
-            print(f"    Gemini error (attempt {attempt + 1}): {e}")
+            logger.info("Gemini error (attempt %s): %s", attempt + 1, e)
             if attempt == max_retries - 1:
                 return []
     

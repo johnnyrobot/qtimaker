@@ -54,10 +54,7 @@ async def generate_quiz(request: QuizGenerationRequest):
     if not request.questions or len(request.questions) == 0:
         raise HTTPException(status_code=400, detail="No questions provided")
     
-    print(f"\n{'='*60}")
-    print(f"GENERATING QTI QUIZ: {title}")
-    print(f"Questions: {len(request.questions)}")
-    print(f"{'='*60}\n")
+    logger.info("Generating QTI quiz: %s (%s questions)", title, len(request.questions))
     
     # Create quiz text from selected questions
     quiz_text = f"Quiz title: {title}\n"
@@ -79,7 +76,7 @@ async def generate_quiz(request: QuizGenerationRequest):
         q_type = question.type
         q_text = _one_line(question.text)
         
-        print(f"  Question {idx}: {q_text[:60]}...")
+        logger.info("Question %s: %s...", idx, q_text[:60])
         
         # Add a unique title to each question to prevent duplicate detection
         # when questions have identical content. The title ensures each question
@@ -106,8 +103,7 @@ async def generate_quiz(request: QuizGenerationRequest):
             
         quiz_text += "\n"
     
-    print(f"\nGenerated quiz text with {len(request.questions)} questions")
-    print(f"Quiz text length: {len(quiz_text)} characters\n")
+    logger.info("Generated quiz text with %s questions (%s characters)", len(request.questions), len(quiz_text))
     
     # Parse and generate QTI
     # The web app uses fixed defaults. Personal math and execution settings are CLI-only.

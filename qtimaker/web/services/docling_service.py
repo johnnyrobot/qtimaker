@@ -3,8 +3,11 @@
 # Docling service wrapper using MCP with fallback to basic text extraction
 #
 
+import logging
 from typing import Dict, Any
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 class DoclingService:
@@ -38,7 +41,7 @@ class DoclingService:
         try:
             from docling.document_converter import DocumentConverter
             
-            print(f"Docling: Converting {Path(file_path).name}")
+            logger.info("Docling: Converting %s", Path(file_path).name)
             
             # Initialize converter
             converter = DocumentConverter()
@@ -49,7 +52,7 @@ class DoclingService:
             # Export to markdown
             markdown_content = result.document.export_to_markdown()
             
-            print(f"Docling: Extracted {len(markdown_content)} characters")
+            logger.info("Docling: Extracted %s characters", len(markdown_content))
             
             return {
                 "document_key": f"doc_{Path(file_path).stem}",
@@ -60,5 +63,5 @@ class DoclingService:
         except ImportError:
             raise Exception("Docling not installed. Run: pip install docling")
         except Exception as e:
-            print(f"Docling error: {e}")
+            logger.info("Docling error: %s", e)
             raise Exception(f"Docling parsing failed: {str(e)}")
