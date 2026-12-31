@@ -25,233 +25,36 @@ The core QTI generation engine, quiz parsing, and Markdown processing remain bas
 
 ### Prerequisites
 
-This project requires:
 - **Python 3.10 or higher**
-- **Docling** (Python library for document processing)
-- All Python dependencies listed in `pyproject.toml`
+- **Docling** — the Python library used for document processing (a required dependency)
+- All other runtime dependencies are listed in `pyproject.toml`
 
-### macOS Installation
+### Install
 
-#### 1. Install Python 3.10+
-
-**Option A: Using Homebrew (Recommended)**
-
-1. Install Homebrew if you don't have it:
-```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-```
-
-2. Install Python:
-```bash
-brew install python
-```
-
-3. Verify installation:
-```bash
-python3 --version
-```
-
-**Option B: Using Python.org Installer**
-
-1. Download Python from [python.org](https://www.python.org/downloads/)
-2. Run the installer package (`.pkg` file)
-3. During installation, check "Add Python to PATH" if available
-4. Verify installation:
-```bash
-python3 --version
-```
-
-#### 2. Install pip (if not already included)
-
-Python 3.10+ includes pip by default. Verify it's installed:
-```bash
-python3 -m pip --version
-```
-
-If pip is not installed, install it:
-```bash
-python3 -m ensurepip --upgrade
-```
-
-#### 3. Install setuptools
+With `uv` (recommended):
 
 ```bash
-python3 -m pip install setuptools
+uv sync --extra dev
 ```
 
-#### 4. Install Docling
+Or with pip:
 
-Docling is a Python library for document conversion and processing. Install it using pip:
-
-```bash
-python3 -m pip install docling
-```
-
-**Note:** Docling may require additional system dependencies. If you encounter installation issues:
-
-- Ensure you have the latest Xcode Command Line Tools:
-```bash
-xcode-select --install
-```
-
-- For PDF processing, you may need additional libraries. Docling will provide specific error messages if dependencies are missing.
-
-#### 5. Install the Project
-
-Clone the repository and install it:
-
-```bash
-git clone https://github.com/johnnyrobot/qtimaker.git
-cd qtimaker
-python3 -m pip install -e .
-```
-
-Or, to also install the development tools (linting):
 ```bash
 python3 -m pip install -e ".[dev]"
 ```
 
-### Windows Installation
+Both install the runtime dependencies (including Docling); the `dev` extra adds ruff, pytest and httpx. Docling can pull extra system dependencies on some platforms — if installation fails, check the platform notes in the upstream project or the `pyproject.toml`.
 
-#### 1. Install Python 3.10+
+### Check the install
 
-1. Download Python from the [official Python website](https://www.python.org/downloads/windows/)
-2. Run the installer (`.exe` file)
-3. **IMPORTANT:** Check the box "Add Python to PATH" during installation
-4. Choose "Install Now" and follow the prompts
-5. Verify installation:
-```cmd
-python --version
-```
-
-**Note:** On Windows, the command may be `python` or `py` depending on your installation. If `python` doesn't work, try `py`.
-
-#### 2. Install pip (if not already included)
-
-Python 3.10+ includes pip by default. Verify it's installed:
-```cmd
-python -m pip --version
-```
-
-If pip is not installed:
-```cmd
-python -m ensurepip --upgrade
-```
-
-#### 3. Install setuptools
-
-```cmd
-python -m pip install setuptools
-```
-
-#### 4. Install Docling
-
-Install Docling using pip:
-
-```cmd
-python -m pip install docling
-```
-
-**Note:** On Windows, Docling may require:
-- Microsoft Visual C++ Redistributable (usually included with Windows)
-- If you encounter compilation errors, you may need to install Microsoft Visual C++ Build Tools from [Microsoft's website](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
-
-#### 5. Install the Project
-
-1. Open Command Prompt or PowerShell
-2. Clone the repository and enter it:
-```cmd
-git clone https://github.com/johnnyrobot/qtimaker.git
-cd qtimaker
-```
-
-3. Install the project:
-```cmd
-python -m pip install -e .
-```
-
-Or if using `py` launcher:
-```cmd
-py -m pip install -e .
-```
-
-### Verifying Installation
-
-After installation, verify that all components are working:
-
-1. **Check Python:**
-   - macOS: `python3 --version`
-   - Windows: `python --version`
-
-2. **Check Docling:**
-```python
-python3 -c "import docling; print('Docling installed successfully')"
-```
-
-3. **Check Project Installation:**
-   - The command-line application should be available
-   - The web interface can be started (see Usage section)
-
-### Upgrading
-
-To upgrade the project and its dependencies:
-
-**macOS:**
 ```bash
-python3 -m pip install --upgrade -e .
+qtimaker --help
 ```
 
-**Windows:**
-```cmd
-python -m pip install --upgrade -e .
-```
+To run the test suite:
 
-### Troubleshooting
-
-#### Common Issues
-
-**Issue: "python3: command not found" (macOS)**
-- Solution: Use `python3` instead of `python`, or create an alias in your shell configuration
-
-**Issue: "python is not recognized" (Windows)**
-- Solution: Ensure Python was added to PATH during installation. Reinstall Python and check "Add Python to PATH"
-
-**Issue: Docling installation fails**
-- **macOS:** Ensure Xcode Command Line Tools are installed: `xcode-select --install`
-- **Windows:** Install Microsoft Visual C++ Build Tools if compilation errors occur
-- Try installing with verbose output: `pip install docling -v` to see detailed error messages
-
-**Issue: Permission errors during installation**
-- **macOS/Linux:** Use `--user` flag: `python3 -m pip install --user docling`
-- **Windows:** Run Command Prompt as Administrator
-
-**Issue: Multiple Python versions**
-- Use `python3.10`, `python3.11`, etc. to specify the exact version
-- Consider using a virtual environment (see below)
-
-#### Using Virtual Environments (Recommended)
-
-Virtual environments help isolate project dependencies:
-
-**macOS/Linux:**
 ```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install docling
-pip install -e .
-```
-
-**Windows:**
-```cmd
-python -m venv venv
-venv\Scripts\activate
-pip install docling
-pip install -e .
-```
-
-Deactivate when done:
-```bash
-deactivate
+python3 -m pytest -q
 ```
 
 ## Usage
