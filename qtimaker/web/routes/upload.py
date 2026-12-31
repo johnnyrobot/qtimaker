@@ -106,21 +106,3 @@ async def upload_document(file: UploadFile = File(...)):
         }
     )
 
-
-@router.get("/documents/{document_id}/status")
-async def get_document_status(document_id: str):
-    """
-    Get the status of a document processing job.
-    """
-    # Reject any id that isn't a bare UUID so it can't be used to probe the
-    # filesystem outside the upload directory.
-    try:
-        uuid.UUID(document_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid document id")
-
-    doc_dir = UPLOAD_DIR / document_id
-    if not doc_dir.exists():
-        raise HTTPException(status_code=404, detail="Document not found")
-
-    return {"document_id": document_id, "status": "processing"}

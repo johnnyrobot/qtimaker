@@ -258,12 +258,3 @@ Return ONLY valid JSON (no markdown, no extra text):
     
     return []
 
-
-@router.get("")
-async def list_questions():
-    return {"questions": [], "message": "No persistence - questions generated on demand"}
-
-
-@router.get("/{question_id}")
-async def get_question(question_id: str):
-    raise HTTPException(status_code=404, detail="Not implemented")

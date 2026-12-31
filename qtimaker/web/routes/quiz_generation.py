@@ -133,11 +133,3 @@ async def generate_quiz(request: QuizGenerationRequest):
         raise HTTPException(status_code=500, detail="Quiz generation failed")
 
 
-@router.get("/questions/bank")
-async def get_question_bank(status: Optional[str] = "approved"):
-    """
-    Get all approved questions for question bank selection.
-    """
-    # TODO: Query approved questions from database
-    return {"questions": []}
-
