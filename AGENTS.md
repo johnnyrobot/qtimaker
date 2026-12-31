@@ -5,7 +5,7 @@ QTI Maker is a Python 3.10+ tool that converts Markdown-based plain text into IM
 ## Architecture
 - **Core engine (inherited from text2qti — BSD 3-Clause):** `qtimaker/quiz.py` (the big parser/model), `markdown.py`, `qti.py`, `export.py`, `config.py`, and the QTI XML writers `xml_assessment.py`, `xml_assessment_v2.py`, `xml_assessment_meta.py`, `xml_imsmanifest.py`, plus `pymd_pandoc_attr.py`, `fmtversion.py`, `err.py`. These produce the QTI `.zip` from parsed quiz text.
 - **CLI:** entry point `qtimaker = qtimaker.cmdline:main` (`qtimaker/cmdline.py`) — reads a Markdown/plain-text quiz file and writes a QTI package.
-- **Tk GUI:** entry point `qtimaker_tk = qtimaker.gui.tk:main`; `make_gui_exe/` builds a Windows `.exe`.
+- **Tk GUI:** entry point `qtimaker_tk = qtimaker.gui.tk:main`.
 - **Web app (new in this fork):** `qtimaker/web/app.py` — FastAPI app (`title="QTI Maker Web Interface"`), CORS-guarded, serves `web/templates/index.html` and `web/static/`.
   - Routes: `web/routes/upload.py`, `web/routes/questions.py`, `web/routes/quiz_generation.py`.
   - Services: `web/services/docling_service.py` (document → text extraction via Docling).
@@ -25,7 +25,7 @@ On Windows, use `python -m pip …` (or the `py` launcher). Docling can require 
 
 ## Build & Run
 - **CLI:** `qtimaker path/to/quiz.txt` → writes a QTI `.zip`. (Console script `qtimaker = qtimaker.cmdline:main`.)
-- **Tk GUI:** `qtimaker_tk`; a Windows `.exe` can be built from `make_gui_exe/`.
+- **Tk GUI:** `qtimaker_tk`.
 - **Web (development):**
   ```bash
   python3 -m qtimaker.web.app          # or: uvicorn qtimaker.web.app:app --reload
