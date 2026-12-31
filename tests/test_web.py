@@ -113,6 +113,20 @@ def test_upload_writes_content_md(client, monkeypatch, tmp_path):
     assert (tmp_path / document_id / "content.md").read_text(encoding="utf-8") == fixed
 
 
+@pytest.mark.parametrize("name", ["content.md", "Content.MD"])
+def test_upload_refuses_the_reserved_content_name(client, monkeypatch, tmp_path, name):
+    from qtimaker.web.routes import upload as upload_route
+
+    monkeypatch.setattr(upload_route, "UPLOAD_DIR", tmp_path)
+    response = client.post(
+        "/api/upload/documents",
+        files={"file": (name, b"# Example", "text/markdown")},
+    )
+    assert response.status_code == 400
+    assert "reserved" in response.json()["detail"]
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_web_ignores_local_code_settings(client, monkeypatch, tmp_path, quiz):
     Config._config_path.write_text("run_code_blocks = true\n", encoding="utf-8")
     marker = tmp_path / "marker"

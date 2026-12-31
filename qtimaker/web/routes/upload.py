@@ -54,6 +54,14 @@ async def upload_document(file: UploadFile = File(...)):
             ),
         )
 
+    # The extracted text is stored beside the upload as content.md, so an upload
+    # may not use that name (compared without case: some file systems fold it).
+    if safe_name.lower() == "content.md":
+        raise HTTPException(
+            status_code=400,
+            detail="The file name content.md is reserved. Rename the file and upload it again.",
+        )
+
     # Generate unique document ID and isolate each upload in its own directory.
     doc_id = str(uuid.uuid4())
     doc_dir = UPLOAD_DIR / doc_id
